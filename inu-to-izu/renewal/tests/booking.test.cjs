@@ -63,3 +63,16 @@ test('AMMOS introduction and lower hotel links respect consent and retain their 
     }
   }
 });
+
+test('Laforet booking routes avoid the ended plan and explain dog room selection',()=>{
+  for(const relative of ['../inu-to-nakaizu/index.html','feature/nijinosato-autumn-2026/index.html','feature/newyear-dog-stay-2026-2027/index.html']){
+    const html=fs.readFileSync(path.join(root,relative),'utf8');
+    assert.ok(!html.includes('04513997'),relative);
+    const hrefs=[...html.matchAll(/href="(https:\/\/px\.a8\.net[^" ]+)"/g)].map(m=>m[1].replaceAll('&amp;','&'));
+    const links=hrefs.map(h=>new URL(h)).filter(u=>(u.searchParams.get('a8ejpredirect')||'').includes('yad371644'));
+    assert.equal(links.length,1,relative);
+    assert.equal(links[0].searchParams.get('a8mat'),'2TN3WM E0A98Y 14CS BW8O2');
+    assert.equal(links[0].searchParams.get('a8ejpredirect'),'https://www.jalan.net/yad371644/plan/');
+    assert.match(html,/犬同伴のプラン[・と]/);
+  }
+});
