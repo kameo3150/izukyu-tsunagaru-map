@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -13,7 +14,7 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
 ROOT="https://kameo3150.github.io/izukyu-tsunagaru-map/"
-API="https://api.github.com/repos/kameo3150/izukyu-tsunagaru-map/git/trees/main?recursive=1"
+REPO=Path(__file__).resolve().parents[1]
 OUT=Path("audit-dashboard/data/history.json")
 HEADERS={"User-Agent":"DogIzuAudit/1.0 (+github-pages-site-audit)", "Accept":"application/vnd.github+json"}
 class Links(HTMLParser):
@@ -72,11 +73,18 @@ def run():
     if OUT.exists():
         try:old=json.loads(OUT.read_text(encoding="utf-8")).get("snapshots",[])
         except (ValueError,OSError):pass
-    _,raw,_=fetch(API)
-    tree=json.loads(raw)
-    if tree.get("truncated"):raise RuntimeError("GitHub tree truncated")
-    entries=tree.get("tree",[])
-    paths={x["path"]:x["sha"] for x in entries if x.get("type")=="blob"}
+    # Actions checks out the exact revision under audit. Read its Git tree locally
+    # instead of depending on the unauthenticated GitHub API rate limit.
+    commit=subprocess.check_output(["git","rev-parse","HEAD"],cwd=REPO,text=True).strip()
+    tree_sha=subprocess.check_output(["git","rev-parse",commit+"^{tree}"],cwd=REPO,text=True).strip()
+    raw=subprocess.check_output(["git","ls-tree","--full-tree","-r","-z",commit],cwd=REPO)
+    paths={}
+    for entry in raw.split(b"\0"):
+        if not entry: continue
+        meta,path=entry.split(b"\t",1)
+        _,kind,sha=meta.split(b" ")
+        if kind==b"blob": paths[path.decode("utf-8")]=sha.decode("ascii")
+    source="Git checkout "+commit
     pages={p:s for p,s in paths.items() if p=="inu-to-izu/index.html" or re.match(r"^inu-to-[^/]+/index\.html$",p) or re.match(r"^inu-to-izu/(?!renewal/)[^ ]*/index\.html$",p)}
     urls={ROOT+p.removesuffix("index.html"):p for p in pages}
     checks={}
@@ -109,7 +117,7 @@ def run():
     diffs += [{"path":p,"change":"removed"} for p in oldpages if p not in pages]
     unresolved=[x for x in linkresults if x["status"]=="broken"]
     unknown=[x for x in linkresults if x["status"]=="unknown"]
-    snap={"checkedAt":now,"source":API,"treeSha":tree["sha"],"pages":pages,"pageChecks":checks,"pageDetails":pageDetails,"links":linkresults,"diffs":diffs,"summary":{"pagesListed":len(pages),"pageHttpOK":sum(x["status"]=="ok" for x in checks.values()),"pageHttpUnknown":sum(x["status"]=="unknown" for x in checks.values()),"pageHttpBroken":sum(x["status"]=="broken" for x in checks.values()),"linksChecked":len(linkresults),"linksBroken":len(unresolved),"linksUnknown":len(unknown),"pagesWithA8Markup":sum(v["a8LinkCount"]>0 for v in pageDetails.values())},"external":{"ga4Events":"unverified","a8Agreement":"unverified","a8Conversions":"unverified"}}
+    snap={"checkedAt":now,"source":source,"treeSha":tree_sha,"pages":pages,"pageChecks":checks,"pageDetails":pageDetails,"links":linkresults,"diffs":diffs,"summary":{"pagesListed":len(pages),"pageHttpOK":sum(x["status"]=="ok" for x in checks.values()),"pageHttpUnknown":sum(x["status"]=="unknown" for x in checks.values()),"pageHttpBroken":sum(x["status"]=="broken" for x in checks.values()),"linksChecked":len(linkresults),"linksBroken":len(unresolved),"linksUnknown":len(unknown),"pagesWithA8Markup":sum(v["a8LinkCount"]>0 for v in pageDetails.values())},"external":{"ga4Events":"unverified","a8Agreement":"unverified","a8Conversions":"unverified"}}
     # Don't create repeated snapshots if a rerun happens during the same UTC day.
     day=now[:10]
     old=[x for x in old if x.get("checkedAt","")[:10]!=day]
