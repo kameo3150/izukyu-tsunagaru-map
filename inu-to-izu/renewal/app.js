@@ -30,6 +30,8 @@
     state.category = ['all', ...Object.keys(categoryNames)].includes(params.get('category')) ? params.get('category') : 'all';
     state.area = [...$('area').options].some(option => option.value === params.get('area')) ? params.get('area') : 'all';
     state.query = (params.get('q') || '').slice(0, 100);
+    // Honour older share links, then remove the user-input parameter before loading analytics.
+    if (params.has('q')) { const url = new URL(location.href); url.searchParams.delete('q'); history.replaceState(null, '', url); }
     state.large = params.get('large') === '1'; state.indoor = params.get('indoor') === '1'; state.fresh = params.get('fresh') === '1'; state.saved = params.get('saved') === '1';
     $('search').value = state.query; $('area').value = state.area;
     ['large','indoor','fresh'].forEach(key => { $(key).checked = state[key]; });
@@ -38,7 +40,7 @@
     const url = new URL(location.href); url.search = '';
     if (state.category !== 'all') url.searchParams.set('category', state.category);
     if (state.area !== 'all') url.searchParams.set('area', state.area);
-    if (state.query) url.searchParams.set('q', state.query);
+    // Search text stays in this page, not in a URL measured by external tools.
     ['large','indoor','fresh','saved'].forEach(key => { if (state[key]) url.searchParams.set(key, '1'); });
     history.replaceState(null, '', url);
   }
@@ -131,22 +133,36 @@
     const official=event.target.closest('[data-official]');if(official)metrics.track('official_click',{spot_id:official.dataset.official,placement:'detail'});
     const maps=event.target.closest('[data-map-link]');if(maps)metrics.track('map_open',{spot_id:maps.dataset.mapLink,placement:'directions'});
   });
-  $('affiliate').addEventListener('click',()=>metrics.track('affiliate_click',{partner:config.affiliate.partner,placement:'stay-banner'}));
+  // booking.js tracks the recognized affiliate link once, including this banner.
   $('detail-close').addEventListener('click',()=>$('detail').close());
   document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>$(button.dataset.close).close()));
   $('privacy-open').addEventListener('click',()=>$('privacy').showModal());$('credits-open').addEventListener('click',()=>$('credits').showModal());
+  function consentStatus() {
+    const s = metrics.getState();
+    return s.ownerExcluded ? 'このブラウザは運営者の計測除外中です。' : s.browserBlocked ? 'ブラウザの追跡拒否設定により計測していません。' : s.enabled ? '現在はGoogleアナリティクスで閲覧・予約リンクの利用状況を計測します。' : '現在はGoogleアナリティクスで計測していません。';
+  }
+  function refreshConsentUi() {
+    const s = metrics.getState();
+    $('privacy-copy').textContent = consentStatus();
+    $('banner-copy').textContent = s.enabled ? 'Googleアナリティクスで閲覧状況を計測します。いつでも停止できます。' : 'Googleアナリティクスによる閲覧状況の計測を許可しますか？';
+    $('consent-banner').hidden = s.ownerExcluded || s.consent !== null || s.browserBlocked === true;
+  }
   function consentChoice(yes) {
-    metrics.setConsent(yes);
+    const persistent = metrics.setConsent(yes);
     $('consent-banner').hidden = true;
-    $('consent-result').textContent = config.mode === 'preview' ? 'この確認版では外部送信しません。' : yes ? 'アクセス計測を許可しました。' : '計測しない設定にしました。';
+    if (config.mode === 'preview') { $('consent-result').textContent = 'この確認版ではアクセス解析を送りません。'; return; }
+    refreshConsentUi(); $('consent-banner').hidden = true;
+    $('consent-result').textContent = (persistent ? '設定を保存しました。' : '保存できないため、このページを開いている間だけ反映します。') + consentStatus();
   }
   $('consent-no').addEventListener('click',()=>consentChoice(false));
   $('consent-yes').addEventListener('click',()=>consentChoice(true));
   $('banner-consent-no').addEventListener('click',()=>consentChoice(false));
   $('banner-consent-yes').addEventListener('click',()=>consentChoice(true));
+  const bannerPrivacy = $('banner-privacy');
+  if (bannerPrivacy) bannerPrivacy.addEventListener('click',()=>$('privacy').showModal());
   if (config.mode === 'live') {
-    $('privacy-copy').textContent = '許可した場合に限り、Googleアナリティクスで閲覧と広告クリックを集計します。拒否しても検索や保存はそのまま利用できます。';
-    try { $('consent-banner').hidden = localStorage.getItem(config.ownerOptOutKey) === '1' || localStorage.getItem(config.consentKey) !== null; } catch (_) { $('consent-banner').hidden = false; }
+    refreshConsentUi();
+    window.addEventListener('storage', refreshConsentUi);
   }
   window.addEventListener('popstate',()=>{applyUrl();render();});
   applyUrl();syncSaved();
