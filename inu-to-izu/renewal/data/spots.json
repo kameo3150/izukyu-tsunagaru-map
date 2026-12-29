@@ -521,14 +521,15 @@
     "tags": [
       "ドッグフレンドリールーム",
       "大型犬OK",
-      "3つのドッグラン",
-      "犬用温水プール"
+      "屋内ドッグラン",
+      "屋外ドッグラン休止中",
+      "屋上温水プール冬季休止"
     ],
-    "note": "セルフサービス型の宿。犬と泊まれる専用客室があり、屋内外3か所のドッグランと犬専用温水プールを備えています。",
+    "note": "犬同伴専用客室のあるセルフサービス宿。屋内ドッグランの案内あり。屋外ドッグラン全エリアは2026年12月5日から再開未定、犬用屋上温水プールは2027年2月28日まで休止中です。",
     "details": [
-      "大型犬や多頭飼い向けの広い客室あり。",
-      "屋外・屋上・屋内の3つのドッグラン。",
-      "公式FAQでは犬種・サイズ・頭数に制限なし。",
+      "大型犬や多頭飼い向けの広い客室あり。ドッグフレンドリールームを選択。",
+      "屋外ドッグランは安全確認が済むまで全面休止。再開は公式のお知らせを確認。",
+      "犬専用屋上温水プールは2026年12月1日〜2027年2月28日休止。屋内ドッグランの営業状況は訪問前に確認。",
       "住所：静岡県伊東市富戸1317-2132。"
     ],
     "sourceUrl": "https://yufuri-izukogen.com/dogfriendly/",
@@ -537,14 +538,28 @@
     "region": "ito",
     "regionLabel": "伊東・伊豆高原",
     "legacyPage": "/izukyu-tsunagaru-map/inu-to-ito/",
-    "reviewStatus": "inherited",
-    "checked": null,
+    "reviewStatus": "reviewed",
+    "checked": "2026/12/29",
     "categories": [
       "stay",
       "run"
     ],
     "largeEvidence": true,
-    "indoorEvidence": false
+    "indoorEvidence": true,
+    "sources": [
+      [
+        "公式・愛犬との滞在",
+        "https://yufuri-izukogen.com/dogfriendly/"
+      ],
+      [
+        "屋外ドッグラン休止のお知らせ",
+        "https://yufuri-izukogen.com/news/228"
+      ],
+      [
+        "屋上温水プールの冬季休止",
+        "https://yufuri-izukogen.com/news/201"
+      ]
+    ]
   },
   {
     "id": "higashiizu-spot-1",
